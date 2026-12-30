@@ -2,7 +2,7 @@
 
 A small app for browsing the `docs` folder of one or more repositories. It runs on macOS, Linux and Windows, and shows the docs in your browser. It only reads the files and never changes them.
 
-- **Sidebar** with every folder and page, with the status of tasks and questions.
+- **Sidebar** with every folder and page, with the status of tasks and questions. It stays in place while you move between pages, and remembers which folders you folded.
 - **Markdown pages** with tables, and the fields at the top of a file shown as a table.
 - **Links between items.** `T-1`, `D-2` and `Q-3` become links wherever they appear. So does `engine/T-1`, if a repository named `engine` is open too.
 - **Referred to by.** Every page lists the pages that mention it.

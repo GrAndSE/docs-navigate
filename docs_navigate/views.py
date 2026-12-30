@@ -187,7 +187,8 @@ def layout(docs, title, content, current=None, query=""):
         '<nav class="sidebar"><a class="brand" href="/">Docs</a>'
         '<form action="/search" role="search">'
         f'<input type="search" name="q" placeholder="Search" aria-label="Search" value="{escape(query)}">'
-        f"</form>{repos}</nav><main>{content}</main></body></html>\n"
+        f'</form><div id="tree">{repos}</div></nav><main>{content}</main>'
+        '<script src="/_static/app.js"></script></body></html>\n'
     )
 
 
