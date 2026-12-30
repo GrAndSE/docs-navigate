@@ -19,6 +19,30 @@ You need Python 3.9 or newer.
 pip install git+https://github.com/GrAndSE/docs-navigate
 ```
 
+If pip refuses to install outside a virtual environment, or the `docs-navigate` command isn't found afterwards, use a clone as described below.
+
+### From a clone
+
+Install it into a virtual environment inside the clone. On macOS and Linux:
+
+```
+cd docs-navigate
+python3 -m venv .venv
+.venv/bin/pip install -e .
+.venv/bin/docs-navigate path/to/my-game path/to/engine
+```
+
+On Windows:
+
+```
+cd docs-navigate
+py -m venv .venv
+.venv\Scripts\pip install -e .
+.venv\Scripts\docs-navigate path\to\my-game path\to\engine
+```
+
+The app then runs straight from the clone, so `git pull` is enough to update it.
+
 ## Use
 
 Give it the repositories to open. Each one is a folder with a `docs` folder inside, or a docs folder itself.
@@ -28,8 +52,6 @@ docs-navigate path/to/my-game path/to/engine
 ```
 
 The browser opens at `http://127.0.0.1:8765/`. Press Ctrl+C in the terminal to stop the app. Without a path it opens the current folder.
-
-If the `docs-navigate` command isn't found, run it as `python -m docs_navigate` on macOS and Linux, or `py -m docs_navigate` on Windows.
 
 | Option | What it does |
 | --- | --- |
