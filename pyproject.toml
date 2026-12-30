@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling >= 1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "docs-navigate"
+dynamic = ["version"]
+description = "Browse the docs folders of one or more repositories in the browser."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["markdown-it-py >= 3"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+
+[project.optional-dependencies]
+test = ["pytest >= 8"]
+
+[project.scripts]
+docs-navigate = "docs_navigate.server:main"
+
+[tool.hatch.version]
+path = "docs_navigate/__init__.py"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
