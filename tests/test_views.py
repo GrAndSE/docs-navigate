@@ -70,6 +70,31 @@ def test_folder_page_lists_items_and_filters_by_status(docs):
     assert only.count("<tr><td>") == 1 and "Second task</a></td>" in only
 
 
+def test_folder_page_shows_the_page_that_introduces_it(docs):
+    html = views.folder_view(docs, "game", "architecture")
+    assert '<p class="intro-name"><a href="/game/architecture/overview.md">overview.md</a></p>' in html
+    assert html.index('<table class="pages">') < html.index('<section class="intro">') < html.index('<h1 id="overview">')
+    assert '<section class="intro">' not in views.folder_view(docs, "game", "tasks")
+    assert "About the engine docs" in views.folder_view(docs, "engine", "")
+
+
+def test_repository_page_shows_its_readme_with_links_into_the_docs(docs):
+    html = views.folder_view(docs, "game", "")
+    assert '<p class="intro-name">README.md</p>' in html and '<h1 id="the-game">The game</h1>' in html
+    assert '<a href="/game/architecture/overview.md">overview</a>' in html
+    assert '<a href="/game/tasks">the tasks</a>' in html
+    assert '<a class="reference" href="/game/tasks/T-2.md"' in html
+    assert 'href="scripts/check.py" class="missing" title="Outside the docs folder"' in html
+    assert "Not shown" not in html
+
+
+def test_folder_page_filtered_by_status_shows_no_introduction(docs, repos):
+    (repos["game"] / "tasks" / "README.md").write_text("# About the tasks\n", encoding="utf-8")
+    fresh = type(docs)(repos)
+    assert "About the tasks</h1>" in views.folder_view(fresh, "game", "tasks")
+    assert "About the tasks</h1>" not in views.folder_view(fresh, "game", "tasks", "todo")
+
+
 def test_status_label_shows_spaces_for_underscores():
     assert views.status_badge("need_to_decide") == '<span class="status status-need-to-decide">need to decide</span>'
     assert views.status_badge("in review") == '<span class="status status-in-review">in review</span>'

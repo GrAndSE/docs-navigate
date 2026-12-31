@@ -6,7 +6,7 @@ A small app for browsing the `docs` folder of one or more repositories. It runs 
 - **Markdown pages** with tables, and the fields at the top of a file shown as a table.
 - **Links between items.** `T-1`, `D-2` and `Q-3` become links wherever they appear. So does `engine/T-1`, if a repository named `engine` is open too.
 - **Referred to by.** Every page lists the pages that mention it.
-- **Folder pages** list the items with their fields, and can show one status only.
+- **Folder pages** list the items with their fields, and can show one status only. Under the list they show the page that introduces the folder, such as its readme or overview.
 - **Search** over all open repositories.
 
 The pages are read from disk each time, so reload the browser to see an edit.
@@ -77,6 +77,8 @@ Any folder of Markdown files works. These parts of the layout get extra care:
   ```
 
 - Pages named with a date, such as `worklog/2026-12-31.md`, are listed newest first.
+- A page that introduces its folder is listed first and shown on the page of the folder. These names count, in any case, and the first one found wins: `readme`, `index`, `overview`, `about`, `introduction`, `intro`, `home`, `summary`, `getting-started`.
+- The page of a repository shows such a page from the `docs` folder. If there is none, it shows the one next to the `docs` folder, usually the `README.md` of the repository. Links from it lead into the app only if they point into `docs`.
 
 Raw HTML inside a Markdown file is shown as text.
 

@@ -33,7 +33,13 @@ FILES = {
     "game/docs/worklog/2026-01-01.md": "# 2026-01-01\n\n- Started T-1.\n",
     "game/docs/worklog/2026-01-02.md": "# 2026-01-02\n\n- Finished T-1 and wrote D-1.\n",
     "game/docs/.hidden/secret.md": "# Secret\n",
-    "game/README.md": "# Not part of the docs\n",
+    "game/README.md": (
+        "# The game\n\nStart with the [overview](docs/architecture/overview.md) or [the tasks](docs/tasks/).\n"
+        "T-2 is next. The check is in [scripts](scripts/check.py).\n"
+    ),
+    "game/CONTRIBUTING.md": "# Not shown\n",
+    "engine/README.md": "# The engine repository\n",
+    "engine/docs/about.md": "# About the engine docs\n\nThe first task is T-1.\n",
     "game/secret.txt": "outside the docs folder",
     "engine/docs/tasks/T-1.md": (
         "---\nnumber: T-1\nstatus: in progress\nblocked by: []\nblocks: []\ndecisions: []\nquestions: []\n---\n"

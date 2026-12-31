@@ -1,4 +1,5 @@
 """Turn the docs into HTML pages."""
+import posixpath
 import re
 from html import escape
 from urllib.parse import quote, urlencode, urlsplit
@@ -265,6 +266,15 @@ def folder_view(docs, repo, folder, status=None):
         out.append(f'<table class="pages"><thead><tr><th>Page</th>{head}</tr></thead><tbody>{rows}</tbody></table>')
     elif not docs.children(repo, folder)[0]:
         out.append('<p class="empty">No Markdown files here.</p>')
+    intro = None if status else docs.intro(repo, folder)
+    if intro:
+        name = escape(posixpath.basename(intro.path))
+        if not intro.docs_folder:
+            name = f'<a href="{escape(intro.url)}">{name}</a>'
+        out.append(
+            f'<section class="intro"><p class="intro-name">{name}</p>'
+            f"<article>{render_markdown(docs, intro)}</article></section>"
+        )
     title = f"{folder} · {repo}" if folder else repo
     return layout(docs, title, "".join(out), current=(repo, folder + "/"))
 

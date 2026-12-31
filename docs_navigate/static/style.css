@@ -93,6 +93,12 @@ thead th { background: var(--panel); }
 .results p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 .folders li { padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
 .folders .folder { font-weight: 600; font-size: 1.05rem; }
+.intro { margin-top: 2rem; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.intro-name {
+  margin: 0; padding: 0.45rem 1.2rem; background: var(--panel); border-bottom: 1px solid var(--line);
+  font-size: 0.85rem; font-weight: 600; color: var(--muted);
+}
+.intro article { padding: 0.4rem 1.2rem 1rem; }
 .neighbours {
   display: flex; justify-content: space-between; gap: 1rem; margin-top: 2.5rem; padding-top: 1rem;
   border-top: 1px solid var(--line); font-size: 0.9rem;
