@@ -15,7 +15,7 @@ def get(repos, target):
 
 def test_home_lists_the_repositories(repos):
     status, _, html = get(repos, "/")
-    assert status == 200 and '<h2><a href="/game/">game</a></h2>' in html
+    assert status == 200 and '<h2><a class="project" href="/game/">game</a></h2>' in html
 
 
 def test_home_of_a_single_repository_goes_to_it(repos):

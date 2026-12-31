@@ -43,19 +43,38 @@ def test_headings_get_anchors(docs):
 def test_page_shows_fields_backlinks_and_neighbours(docs):
     html = page_html(docs, "game", "tasks/T-2.md")
     assert '<span class="status status-blocked">blocked</span>' in html
-    assert "<th>blocked by</th><td><a" in html and ">engine/T-1</a>" in html
-    assert '<th>blocks</th><td><span class="empty">' in html
-    assert "<th>number</th>" not in html
-    assert html.index("</h1>") < html.index('<table class="fields">')
+    assert "<dt>blocked by</dt><dd><a" in html and ">engine/T-1</a>" in html
+    assert '<dt>blocks</dt><dd><span class="empty">' in html
+    assert "<dt>number</dt>" not in html
+    assert html.index("</h1>") < html.index('<dl class="fields">')
     assert "Referred to by" in html and 'href="/game/architecture/overview.md"' in html
     assert "← <span" in html and "T-10</span> Tenth task →" in html
     assert '<li class="current"><a href="/game/tasks/T-2.md">' in html
     assert "<title>T-2 Second task · game</title>" in html
 
 
+def test_bar_above_the_page_leads_from_the_project_to_the_page(docs):
+    html = page_html(docs, "game", "tasks/T-2.md").split("<main>")[1]
+    assert html.startswith(
+        '<header class="topbar"><nav class="crumbs"><a class="project" href="/game/">game</a>'
+        '<span class="sep">/</span><a href="/game/tasks/">tasks</a><span class="sep">/</span><span>T-2.md</span>'
+        '</nav></header><div class="page"><article><p class="eyebrow">T-2</p><h1 id="second-task">Second task</h1>'
+    )
+    folder = views.folder_view(docs, "game", "tasks").split("<main>")[1]
+    assert '<span class="sep">/</span><span>tasks</span></nav>' in folder
+    assert '<p class="eyebrow">Folder</p><h1>tasks</h1>' in folder
+    project = views.folder_view(docs, "game", "").split("<main>")[1]
+    assert '<nav class="crumbs"><a class="project" href="/game/">game</a></nav>' in project
+    assert '<p class="eyebrow">Project</p><h1>game</h1>' in project
+    assert '<p class="eyebrow">' not in page_html(docs, "game", "architecture/overview.md")
+    assert "<span>All projects</span>" in views.home_view(docs)
+
+
 def test_sidebar_lists_every_repository(docs):
     html = views.home_view(docs)
-    assert '<h2><a href="/game/">game</a></h2>' in html and '<h2><a href="/engine/">engine</a></h2>' in html
+    sidebar = html.split("<main>")[0]
+    assert '<h2><a class="project" href="/game/">game</a></h2>' in sidebar
+    assert '<h2><a class="project" href="/engine/">engine</a></h2>' in sidebar
     assert html.index('href="/game/tasks/T-2.md"') < html.index('href="/game/tasks/T-10.md"')
     assert '<span class="dot status-need-to-decide" title="need_to_decide"></span>' in html
     assert ">Overview</a>" in html  # a page that is not an item is listed by its title only
@@ -65,9 +84,11 @@ def test_folder_page_lists_items_and_filters_by_status(docs):
     html = views.folder_view(docs, "game", "tasks")
     assert "<th>Page</th><th>status</th><th>blocked by</th>" in html
     assert html.count("<tr><td>") == 3
-    assert 'href="/game/tasks/?status=blocked"' in html
+    assert '<a class="chip status-blocked" href="/game/tasks/?status=blocked"><span class="dot"></span>blocked' in html
+    assert '<a class="chip current" href="/game/tasks/">All <b>3</b></a>' in html
     only = views.folder_view(docs, "game", "tasks", "blocked")
     assert only.count("<tr><td>") == 1 and "Second task</a></td>" in only
+    assert '<a class="chip status-blocked current"' in only and '<a class="chip" href="/game/tasks/">' in only
 
 
 def test_folder_page_shows_the_page_that_introduces_it(docs):

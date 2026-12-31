@@ -135,17 +135,22 @@ def field_value(docs, page, field):
     return link_references(docs, page.repo, value) or '<span class="empty">–</span>'
 
 
+def bar(crumbs):
+    """Return the bar at the top of a page, which says where the page is."""
+    return f'<header class="topbar"><nav class="crumbs">{crumbs}</nav></header>'
+
+
 def crumbs(repo, path):
-    """Return the line of links that leads from the repository to path."""
+    """Return the bar that leads from the project to path: the project, its folders, the page."""
     parts = path.split("/") if path else []
-    out = [f'<a href="{escape(url(repo))}">{escape(repo)}</a>']
+    out = [f'<a class="project" href="{escape(url(repo))}">{escape(repo)}</a>']
     for index, part in enumerate(parts):
         if index == len(parts) - 1:
-            out.append(escape(part))
+            out.append(f"<span>{escape(part)}</span>")
         else:
             address = url(repo, "/".join(parts[:index + 1])) + "/"
             out.append(f'<a href="{escape(address)}">{escape(part)}</a>')
-    return f'<nav class="crumbs">{" / ".join(out)}</nav>'
+    return bar('<span class="sep">/</span>'.join(out))
 
 
 def status_counts(pages):
@@ -170,7 +175,8 @@ def status_chips(address, pages, chosen=None, with_all=False):
         current = " current" if status == chosen else ""
         target = f"{address}?{urlencode({'status': status})}"
         chips.append(
-            f'<a class="chip{current}" href="{escape(target)}">{status_badge(status)} <b>{count}</b></a>'
+            f'<a class="chip status-{slug(status)}{current}" href="{escape(target)}">'
+            f'<span class="dot"></span>{escape(status.replace("_", " "))} <b>{count}</b></a>'
         )
     return f'<p class="chips">{"".join(chips)}</p>'
 
@@ -199,10 +205,11 @@ def tree(docs, repo, folder, current):
     return "".join(out)
 
 
-def layout(docs, title, content, current=None, query=""):
-    """Return a whole page: the sidebar with every repository, and content next to it."""
+def layout(docs, title, top, content, current=None, query=""):
+    """Return a whole page: the sidebar with every project, and next to it the bar top and content."""
     repos = "".join(
-        f'<section><h2><a href="{escape(url(repo))}">{escape(repo)}</a></h2>{tree(docs, repo, "", current)}</section>'
+        f'<section><h2><a class="project" href="{escape(url(repo))}">{escape(repo)}</a></h2>'
+        f'{tree(docs, repo, "", current)}</section>'
         for repo in docs.repos
     )
     return (
@@ -213,7 +220,8 @@ def layout(docs, title, content, current=None, query=""):
         '<nav class="sidebar"><a class="brand" href="/">Docs</a>'
         '<form action="/search" role="search">'
         f'<input type="search" name="q" placeholder="Search" aria-label="Search" value="{escape(query)}">'
-        f'</form><div id="tree">{repos}</div></nav><main>{content}</main>'
+        f'</form><p class="label">Projects</p><div id="tree">{repos}</div></nav>'
+        f'<main>{top}<div class="page">{content}</div></main>'
         '<script src="/_static/app.js"></script></body></html>\n'
     )
 
@@ -221,17 +229,18 @@ def layout(docs, title, content, current=None, query=""):
 def page_view(docs, page):
     """Return the page that shows one Markdown file."""
     rows = "".join(
-        f"<tr><th>{escape(field)}</th><td>{field_value(docs, page, field)}</td></tr>"
+        f"<dt>{escape(field)}</dt><dd>{field_value(docs, page, field)}</dd>"
         for field in page.fields if field != "number"
     )
-    fields = f'<table class="fields">{rows}</table>' if rows else ""
+    fields = f'<dl class="fields">{rows}</dl>' if rows else ""
     body = render_markdown(docs, page)
-    if body.startswith("<h1"):  # the fields go under the title
+    number = f'<p class="eyebrow">{escape(page.stem)}</p>' if REFERENCE.fullmatch(page.stem) else ""
+    if body.startswith("<h1"):  # the number goes above the title, and the fields under it
         title, end, rest = body.partition("</h1>")
-        body = title + end + fields + rest
+        body = number + title + end + fields + rest
     else:
-        body = fields + body
-    out = [crumbs(page.repo, page.path), f"<article>{body}</article>"]
+        body = number + fields + body
+    out = [f"<article>{body}</article>"]
 
     backlinks = docs.backlinks(page)
     if backlinks:
@@ -252,7 +261,7 @@ def page_view(docs, page):
     if len(pages) > 1:
         out.append(f'<nav class="neighbours">{before}{after}</nav>')
     title = f"{page.stem} {page.title}" if REFERENCE.fullmatch(page.stem) else page.title
-    return layout(docs, f"{title} · {page.repo}", "".join(out), current=page.key)
+    return layout(docs, f"{title} · {page.repo}", crumbs(page.repo, page.path), "".join(out), current=page.key)
 
 
 def folder_list(docs, repo, folder, skip=()):
@@ -393,7 +402,8 @@ def folder_view(docs, repo, folder, status=None):
 
     The page of a project, which lists the docs folder itself, starts with its blocks.
     """
-    out = [crumbs(repo, folder), f"<h1>{escape(folder.split('/')[-1] or repo)}</h1>"]
+    kind = "Folder" if folder else "Project"
+    out = [f'<p class="eyebrow">{kind}</p><h1>{escape(folder.split("/")[-1] or repo)}</h1>']
     cards = "" if folder or status else project_cards(docs, repo)
     if cards:
         others = folder_list(docs, repo, folder, skip=CARDS)
@@ -428,16 +438,16 @@ def folder_view(docs, repo, folder, status=None):
             f"<article>{render_markdown(docs, intro)}</article></section>"
         )
     title = f"{folder} · {repo}" if folder else repo
-    return layout(docs, title, "".join(out), current=(repo, folder + "/"))
+    return layout(docs, title, crumbs(repo, folder), "".join(out), current=(repo, folder + "/"))
 
 
 def home_view(docs):
     """Return the first page: every opened repository with its folders."""
-    out = ["<h1>Docs</h1>"]
+    out = ["<h1>Projects</h1>"]
     for repo in docs.repos:
-        out.append(f'<h2><a href="{escape(url(repo))}">{escape(repo)}</a></h2>')
+        out.append(f'<h2><a class="project" href="{escape(url(repo))}">{escape(repo)}</a></h2>')
         out.append(folder_list(docs, repo, "") or '<p class="empty">No folders.</p>')
-    return layout(docs, "Docs", "".join(out))
+    return layout(docs, "Docs", bar("<span>All projects</span>"), "".join(out))
 
 
 def plain(line):
@@ -473,10 +483,10 @@ def search_view(docs, query):
             f"<p>{mark_words(line, words)}</p></li>"
         )
     out.append(f'<ul class="results">{"".join(items)}</ul>')
-    return layout(docs, f"Search: {query}", "".join(out), query=query)
+    return layout(docs, f"Search: {query}", bar("<span>Search</span>"), "".join(out), query=query)
 
 
 def missing_view(docs, path):
     """Return the page for an address that doesn't exist."""
     content = f"<h1>Not found</h1><p>There is nothing at <code>{escape(path)}</code>.</p>"
-    return layout(docs, "Not found", content)
+    return layout(docs, "Not found", bar("<span>Not found</span>"), content)
