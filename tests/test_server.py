@@ -13,9 +13,11 @@ def get(repos, target):
     return status, headers, body.decode("utf-8", "replace")
 
 
-def test_home_lists_the_repositories(repos):
+def test_home_shows_every_project(repos):
     status, _, html = get(repos, "/")
-    assert status == 200 and '<h2><a href="/game/">game</a></h2>' in html
+    main = html.split("<main>")[1]
+    assert status == 200 and '<a class="project" href="/game/">game</a>' in main
+    assert '<a class="project" href="/engine/">engine</a>' in main
 
 
 def test_home_of_a_single_repository_goes_to_it(repos):
@@ -34,8 +36,18 @@ def test_pages_and_folders_are_served(repos):
 def test_other_files_of_the_docs_are_served_as_they_are(repos):
     status, headers, body = get(repos, "/game/architecture/images/map.png")
     assert (status, headers["Content-Type"], body) == (200, "image/png", "not really a picture")
+    assert headers["Content-Security-Policy"].endswith("script-src 'none'")
     status, headers, _ = get(repos, "/_static/style.css")
     assert (status, headers["Content-Type"]) == (200, "text/css; charset=utf-8")
+    for script in ("app.js", "theme.js"):
+        status, headers, _ = get(repos, f"/_static/{script}")
+        assert (status, headers["Content-Type"]) == (200, "text/javascript; charset=utf-8")
+
+
+def test_pages_load_the_script_that_keeps_the_sidebar(repos):
+    html = get(repos, "/game/tasks/T-1.md")[2]
+    assert '<script src="/_static/app.js"></script>' in html
+    assert html.index('<div id="tree">') < html.index("</nav>") < html.index("<main>")
 
 
 @pytest.mark.parametrize("target", [
@@ -72,6 +84,11 @@ def test_server_answers_only_requests_for_this_computer(repos):
         with opener.open(f"{address}/game/tasks/T-1.md") as answer:
             assert answer.status == 200 and "First task" in answer.read().decode("utf-8")
             assert answer.headers["Content-Type"] == "text/html; charset=utf-8"
+            assert answer.headers["Content-Security-Policy"].endswith("script-src 'self'")
+        with opener.open(f"{address}/game/architecture/images/map.png") as answer:
+            assert answer.headers.get_all("Content-Security-Policy") == [
+                "default-src 'self'; img-src * data:; script-src 'none'"
+            ]
         request = urllib.request.Request(f"{address}/", headers={"Host": "evil.example"})
         with pytest.raises(urllib.error.HTTPError) as error:
             opener.open(request)

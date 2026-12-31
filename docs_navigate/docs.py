@@ -11,8 +11,11 @@ from urllib.parse import quote, unquote, urlsplit
 ITEM_FOLDERS = {"T": "tasks", "D": "decisions", "Q": "questions"}
 # These folders are listed first, in this order. The rest follow by name.
 FOLDER_ORDER = ["architecture", "tasks", "decisions", "questions", "worklog"]
-# These pages are listed first in their folder.
-FIRST_PAGES = ["overview", "index", "readme"]
+# A page with one of these names introduces its folder: it is listed first, and the
+# page of the folder shows it. If a folder has several, the first of these names wins.
+INTRO_PAGES = [
+    "readme", "index", "overview", "about", "introduction", "intro", "home", "summary", "getting-started",
+]
 
 # T-1, D-2 or Q-3, or with the name of another repository in front: engine/T-1.
 REFERENCE = re.compile(r"(?<![\w/.-])(?:(\w[\w.-]*)/)?([TDQ]-[1-9]\d*)(?![\w-])")
@@ -41,11 +44,19 @@ def natural(text):
     return [(0, int(part), "") if part.isdigit() else (1, 0, part) for part in parts]
 
 
+def intro_rank(stem):
+    """Return the place of a file name in INTRO_PAGES, or None if it is not one of them."""
+    name = re.sub(r"[\s_]+", "-", stem.lower())
+    return INTRO_PAGES.index(name) if name in INTRO_PAGES else None
+
+
 def sort_pages(pages):
     """Order the pages of one folder: days newest first, the rest by name and number."""
     if pages and all(DATE.fullmatch(page.stem) for page in pages):
         return sorted(pages, key=lambda page: page.stem, reverse=True)
-    return sorted(pages, key=lambda page: (page.stem.lower() not in FIRST_PAGES, natural(page.stem)))
+    return sorted(pages, key=lambda page: (
+        intro_rank(page.stem) is None, intro_rank(page.stem) or 0, natural(page.stem)
+    ))
 
 
 def sort_folders(names):
@@ -69,6 +80,10 @@ def link_path(page, href):
     if not is_relative(href):
         return None
     path = posixpath.normpath(posixpath.join(page.folder, unquote(urlsplit(href).path)))
+    if page.docs_folder:  # the page is next to the docs folder, so only links into it can be followed
+        if path != page.docs_folder and not path.startswith(page.docs_folder + "/"):
+            return None
+        path = path[len(page.docs_folder) + 1:] or "."
     if path == ".":
         return ""
     return None if path == ".." or path.startswith("../") else path
@@ -80,10 +95,15 @@ def url(repo, path=""):
 
 
 class Page:
-    """One Markdown file."""
+    """One Markdown file.
 
-    def __init__(self, repo, path, text):
-        self.repo, self.path, self.text = repo, path, text
+    docs_folder is set only for the readme of a repository, which is next to the
+    docs folder and not in it: it is the name of that folder, and path is the
+    name of the file.
+    """
+
+    def __init__(self, repo, path, text, docs_folder=None):
+        self.repo, self.path, self.text, self.docs_folder = repo, path, text, docs_folder
         self.key = (repo, path)
         self.folder = posixpath.dirname(path)
         self.stem = posixpath.splitext(posixpath.basename(path))[0]
@@ -91,7 +111,7 @@ class Page:
         heading = re.search(r"^# +(.+?)[ #]*$", self.body, re.M)
         self.title = heading[1] if heading else self.stem
         self.status = self.fields.get("status")
-        self.url = url(repo, path)
+        self.url = url(repo) if docs_folder else url(repo, path)
 
 
 class Docs:
@@ -132,6 +152,26 @@ class Docs:
             else:
                 folders.add(parts[depth])
         return sort_folders(folders), sort_pages(pages)
+
+    def intro(self, repo, folder=""):
+        """Return the page that introduces folder, such as its readme or overview, or None.
+
+        For the docs folder itself, the readme of the repository next to it is
+        used if the folder has none of its own.
+        """
+        pages = [page for page in self.children(repo, folder)[1] if intro_rank(page.stem) is not None]
+        if pages:
+            return min(pages, key=lambda page: intro_rank(page.stem))
+        root = self.repos[repo]
+        if folder or root.name.lower() != "docs":
+            return None
+        files = [file for file in root.parent.glob("*.md") if intro_rank(file.stem) is not None and file.is_file()]
+        for file in sorted(files, key=lambda file: (intro_rank(file.stem), file.name)):
+            try:
+                return Page(repo, file.name, file.read_text(encoding="utf-8-sig", errors="replace"), root.name)
+            except OSError:
+                continue
+        return None
 
     def find(self, repo, prefix, number):
         """Return the page that a reference points to, or None.

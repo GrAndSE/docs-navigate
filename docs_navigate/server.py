@@ -18,6 +18,10 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 HTML = "text/html; charset=utf-8"
 # Windows can have another type for .css in its registry, and the browser would refuse the styles.
 mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("text/javascript", ".js")
+# The pages of the app run only its own script. A file from a docs folder runs none.
+APP_POLICY = "default-src 'self'; img-src * data:; script-src 'self'"
+FILE_POLICY = "default-src 'self'; img-src * data:; script-src 'none'"
 
 
 def find_repos(arguments):
@@ -61,7 +65,7 @@ def respond(docs, target):
         kind = mimetypes.guess_type(location.name)[0] or "application/octet-stream"
         if kind.startswith("text/"):
             kind += "; charset=utf-8"
-        return 200, {"Content-Type": kind}, location.read_bytes()
+        return 200, {"Content-Type": kind, "Content-Security-Policy": FILE_POLICY}, location.read_bytes()
 
     if any(segment.startswith(".") or "\\" in segment for segment in segments):
         return page(views.missing_view(docs, path), 404)
@@ -113,7 +117,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; img-src * data:; script-src 'none'")
+        if "Content-Security-Policy" not in headers:
+            self.send_header("Content-Security-Policy", APP_POLICY)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)

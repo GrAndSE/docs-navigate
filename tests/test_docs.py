@@ -1,4 +1,4 @@
-from docs_navigate.docs import REFERENCE, Docs, link_path, natural, read_front_matter
+from docs_navigate.docs import REFERENCE, Docs, Page, link_path, natural, read_front_matter, sort_pages
 
 
 def test_front_matter_is_split_from_the_text():
@@ -31,7 +31,7 @@ def test_pages_are_read_with_title_and_status(docs):
 
 
 def test_hidden_folders_and_files_outside_docs_are_not_read(docs):
-    assert not [key for key in docs.pages if "hidden" in key[1] or "README" in key[1]]
+    assert not [key for key in docs.pages if "hidden" in key[1] or "README" in key[1] or "CONTRIB" in key[1]]
 
 
 def test_folders_and_pages_are_in_order(docs):
@@ -61,6 +61,37 @@ def test_relative_links_are_resolved_inside_the_docs_folder(docs):
     assert link_path(page, "/etc/passwd") is None
 
 
+def test_pages_that_introduce_a_folder_are_listed_first():
+    names = ["zebra", "Overview", "about", "README", "Getting_Started", "alpha"]
+    pages = sort_pages([Page("repo", f"{name}.md", "") for name in names])
+    assert [page.stem for page in pages] == ["README", "Overview", "about", "Getting_Started", "alpha", "zebra"]
+
+
+def test_folder_is_introduced_by_its_readme_or_overview(docs):
+    assert docs.intro("game", "architecture").path == "architecture/overview.md"
+    assert docs.intro("game", "tasks") is None
+    assert docs.intro("game", "worklog") is None
+    assert docs.intro("engine").path == "about.md"  # the docs folder's own page wins over the repository's
+
+
+def test_docs_folder_is_introduced_by_the_readme_of_the_repository(docs, repos):
+    page = docs.intro("game")
+    assert (page.path, page.title, page.url, page.docs_folder) == ("README.md", "The game", "/game/", "docs")
+    assert page.key not in docs.pages
+    assert link_path(page, "docs/tasks/T-1.md") == "tasks/T-1.md"
+    assert link_path(page, "docs") == "" and link_path(page, "docs/") == ""
+    assert link_path(page, "scripts/check.py") is None
+    assert link_path(page, "docs-old/tasks/T-1.md") is None
+    assert link_path(page, "../other/docs/T-1.md") is None
+
+
+def test_folder_that_is_not_named_docs_takes_nothing_from_outside(tmp_path):
+    (tmp_path / "notes").mkdir()
+    (tmp_path / "notes" / "idea.md").write_text("# Idea\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# Something else\n", encoding="utf-8")
+    assert Docs({"notes": tmp_path / "notes"}).intro("notes") is None
+
+
 def test_backlinks_come_from_fields_text_links_and_other_repositories(docs):
     def backlinks(repo, path):
         return [f"{page.repo}/{page.path}" for page in docs.backlinks(docs.pages[repo, path])]
@@ -69,7 +100,9 @@ def test_backlinks_come_from_fields_text_links_and_other_repositories(docs):
         "game/architecture/overview.md",  # a mention in code counts too
         "game/tasks/T-2.md", "game/worklog/2026-01-01.md", "game/worklog/2026-01-02.md",
     ]
-    assert backlinks("engine", "tasks/T-1.md") == ["game/architecture/overview.md", "game/tasks/T-2.md"]
+    assert backlinks("engine", "tasks/T-1.md") == [
+        "engine/about.md", "game/architecture/overview.md", "game/tasks/T-2.md",
+    ]
     assert backlinks("game", "architecture/combat.md") == ["game/architecture/overview.md"]
     assert backlinks("game", "tasks/T-10.md") == []
 
