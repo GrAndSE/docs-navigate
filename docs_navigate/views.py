@@ -20,7 +20,8 @@ def slug(text):
 
 
 def status_badge(status):
-    return f'<span class="status status-{slug(status)}">{escape(status)}</span>'
+    """Return the label for a status. need_to_decide is shown as "need to decide"."""
+    return f'<span class="status status-{slug(status)}">{escape(status.replace("_", " "))}</span>'
 
 
 def page_label(page):
@@ -139,7 +140,7 @@ def status_chips(address, pages, chosen=None, with_all=False):
     chips = []
     if with_all:
         current = "" if chosen else " current"
-        chips.append(f'<a class="chip{current}" href="{escape(address)}">all <b>{len(pages)}</b></a>')
+        chips.append(f'<a class="chip{current}" href="{escape(address)}">All <b>{len(pages)}</b></a>')
     for status, count in counts.items():
         current = " current" if status == chosen else ""
         target = f"{address}?{urlencode({'status': status})}"

@@ -70,6 +70,11 @@ def test_folder_page_lists_items_and_filters_by_status(docs):
     assert only.count("<tr><td>") == 1 and "Second task</a></td>" in only
 
 
+def test_status_label_shows_spaces_for_underscores():
+    assert views.status_badge("need_to_decide") == '<span class="status status-need-to-decide">need to decide</span>'
+    assert views.status_badge("in review") == '<span class="status status-in-review">in review</span>'
+
+
 def test_search_page_marks_the_words(docs):
     html = views.search_view(docs, "longship <b>")
     assert "1 pages for" in html

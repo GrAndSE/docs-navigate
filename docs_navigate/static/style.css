@@ -101,9 +101,17 @@ thead th { background: var(--panel); }
 /* Statuses */
 .status {
   --color: var(--grey);
-  display: inline-block; padding: 0 0.55em; border: 1px solid var(--color); border-radius: 1em;
-  color: var(--color); font-size: 0.85em; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 0.4em; padding: 0.15em 0.65em 0.15em 0.55em;
+  border-radius: 0.5em; background: var(--panel); color: var(--color);
+  font-size: 0.8rem; font-weight: 600; line-height: 1.4; white-space: nowrap; vertical-align: middle;
 }
+@supports (color: color-mix(in srgb, red, blue)) {
+  .status {
+    background: color-mix(in srgb, var(--color) 13%, transparent);
+    color: color-mix(in srgb, var(--color) 82%, var(--text));
+  }
+}
+.status::before { content: ""; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--color); }
 .dot {
   --color: var(--grey);
   display: inline-block; width: 0.55em; height: 0.55em; margin-right: 0.45em; border-radius: 50%;
@@ -115,11 +123,14 @@ thead th { background: var(--panel); }
 .status-blocked { --color: var(--red); }
 .status-on-hold { --color: var(--purple); }
 .status-declined, .status-superseded { text-decoration: line-through; }
-.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; font-size: 0.9rem; }
-.chip { padding: 0.1rem 0.5rem; border: 1px solid transparent; border-radius: 6px; color: var(--text); }
+.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.6rem 0; font-size: 0.85rem; }
+.chip {
+  display: inline-flex; align-items: center; gap: 0.4em; padding: 0.2rem 0.45rem;
+  border: 1px solid transparent; border-radius: 0.6em; color: var(--muted);
+}
 .chip:hover { background: var(--panel); text-decoration: none; }
-.chip.current { border-color: var(--line); background: var(--panel); }
-.chip b { font-weight: 600; margin-left: 0.2em; }
+.chip.current { border-color: var(--line); background: var(--panel); color: var(--text); }
+.chip b { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 760px) {
   body { display: block; }
