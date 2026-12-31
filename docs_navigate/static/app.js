@@ -1,16 +1,23 @@
 // Opens pages without loading the sidebar again, and remembers how the sidebar was left:
-// which folders are folded and how far it is scrolled. Without this script the app
-// still works, with a full page load for every link.
+// which folders are folded and how far it is scrolled. It also has the switch between
+// the light and the dark theme, and the buttons that go to the top. Without this script
+// the app still works, with a full page load for every link.
 (function () {
   "use strict";
 
   var FOLDERS = "docs-navigate:folders"; // localStorage: {address of a folder: open or not}
   var SCROLL = "docs-navigate:scroll"; // sessionStorage: how far the sidebar is scrolled
+  var THEME = "docs-navigate:theme"; // localStorage: light or dark, once the switch was used
+  var LONG_PAGE = 1.5; // a page this many screens high gets a button to the top at its end
+  var FAR_DOWN = 200; // the sidebar scrolled this many pixels gets its button to the top
   var sidebar = document.querySelector(".sidebar");
   var tree = document.getElementById("tree");
   var shown = location.pathname + location.search;
   var latest = 0;
-  if (!sidebar || !tree || !window.fetch || !window.DOMParser || !history.pushState) return;
+  if (!sidebar || !tree) return;
+  var canLoad = window.fetch && window.DOMParser && history.pushState;
+  var themeButton = document.getElementById("theme");
+  var navTop = document.getElementById("nav-top");
 
   function read(storage, key, fallback) {
     try {
@@ -108,6 +115,7 @@
           if (typeof top === "number") window.scrollTo(0, top);
           else if (target) target.scrollIntoView();
           else window.scrollTo(0, 0);
+          offerTop();
         });
       })
       .catch(function () {
@@ -118,8 +126,18 @@
       });
   }
 
+  // Show the button to the top at the end of the page only if the page is long.
+  function offerTop() {
+    var button = document.querySelector(".to-top");
+    if (button) button.hidden = document.documentElement.scrollHeight <= LONG_PAGE * window.innerHeight;
+  }
+
   document.addEventListener("click", function (event) {
-    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.target.closest && event.target.closest(".to-top button")) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (!canLoad || event.defaultPrevented || event.button !== 0) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     var link = event.target.closest ? event.target.closest("a[href]") : null;
     if (!link || link.target || link.hasAttribute("download") || link.origin !== location.origin) return;
@@ -130,11 +148,13 @@
   });
 
   sidebar.querySelector("form").addEventListener("submit", function (event) {
+    if (!canLoad) return;
     event.preventDefault();
     load("/search?q=" + encodeURIComponent(this.elements.q.value), true);
   });
 
   window.addEventListener("popstate", function (event) {
+    if (!canLoad) return;
     if (location.pathname + location.search === shown) return; // only the heading changed
     load(location.href, false, (event.state && event.state.top) || 0);
   });
@@ -156,9 +176,35 @@
     "scroll",
     function () {
       write(sessionStorage, SCROLL, sidebar.scrollTop);
+      if (navTop) navTop.hidden = sidebar.scrollTop < FAR_DOWN;
     },
     { passive: true }
   );
+
+  if (navTop) {
+    navTop.addEventListener("click", function () {
+      sidebar.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
+  // The switch turns on the theme that is not shown now, and keeps it for the next visits.
+  if (themeButton) {
+    themeButton.hidden = false;
+    themeButton.addEventListener("click", function () {
+      var root = document.documentElement;
+      var dark = root.getAttribute("data-theme")
+        ? root.getAttribute("data-theme") === "dark"
+        : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      root.setAttribute("data-theme", dark ? "light" : "dark");
+      try {
+        localStorage.setItem(THEME, dark ? "light" : "dark");
+      } catch (error) {
+        // Storage can be turned off. The theme then lasts until the page is loaded again.
+      }
+    });
+  }
+
+  window.addEventListener("resize", offerTop);
 
   // After a reload the sidebar goes back to where it was. When the app is first
   // opened, it scrolls to the page that is shown.
@@ -167,4 +213,6 @@
   if (top !== null) sidebar.scrollTop = top;
   var current = tree.querySelector("li.current > a");
   if (current) showCurrent(current.getAttribute("href"), top === null);
+  if (navTop) navTop.hidden = sidebar.scrollTop < FAR_DOWN;
+  offerTop();
 })();

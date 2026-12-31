@@ -8,7 +8,10 @@ A small app for browsing the `docs` folder of one or more repositories. It runs 
 - **Referred to by.** Every page lists the pages that mention it.
 - **Folder pages** list the items with their fields, and can show one status only. Under the list they show the page that introduces the folder, such as its readme or overview.
 - **Project page** for each repository: the structure of the architecture, the latest days of the worklog, the open tasks, the questions that wait for a decision, and the latest decisions.
+- **Overview** of all projects, when more than one repository is open: what each one is, how many tasks and questions are open, and the latest work. With one repository the app opens its project page straight away.
 - **Search** over all open repositories.
+- **Light and dark theme.** The app follows your system, and the button at the top of the sidebar switches to the other one and remembers it.
+- **To top.** A long page ends with a button that goes back to its top, and the sidebar gets a floating one once it is scrolled down.
 
 The pages are read from disk each time, so reload the browser to see an edit.
 
@@ -80,6 +83,7 @@ Any folder of Markdown files works. These parts of the layout get extra care:
 - Pages named with a date, such as `worklog/2026-12-31.md`, are listed newest first.
 - A page that introduces its folder is listed first and shown on the page of the folder. These names count, in any case, and the first one found wins: `readme`, `index`, `overview`, `about`, `introduction`, `intro`, `home`, `summary`, `getting-started`.
 - The page of a repository has a block for each of the folders `architecture`, `worklog`, `tasks`, `questions` and `decisions` that it finds. A task counts as open unless its status is `done`, and a question waits for a decision while its status is `need_to_decide`.
+- In the overview of all projects, the text about a project is the first paragraph of the page that introduces its `architecture` folder. If there is none, it is the first paragraph of the page shown on the project page.
 - Under the blocks, the page of a repository shows such a page from the `docs` folder. If there is none, it shows the one next to the `docs` folder, usually the `README.md` of the repository. Links from it lead into the app only if they point into `docs`.
 
 Raw HTML inside a Markdown file is shown as text.

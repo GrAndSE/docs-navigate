@@ -1,4 +1,8 @@
+import re
+from pathlib import Path
+
 from docs_navigate import views
+from docs_navigate.docs import Docs, Page
 
 
 def page_html(docs, repo, path):
@@ -173,6 +177,63 @@ def test_project_page_lists_other_folders_and_has_blocks_only_for_what_exists(do
     assert '<h2>Other folders</h2><ul class="folders"><li><a class="folder" href="/engine/notes/">notes</a>' in html
     assert 'class="folder" href="/engine/tasks/"' not in html
     assert '<div class="cards">' not in views.folder_view(docs, "game", "tasks")
+
+
+def test_first_paragraph_skips_headings_lists_tables_and_code():
+    def first(text):
+        return views.first_paragraph(Page("repo", "page.md", text))
+
+    assert first("# Title\n\n## Part\n\nA **bold** start\nover two lines.\n\nSecond.\n") == "A bold start over two lines."
+    assert first("# Title\n\n- item\n\n| a |\n\n```\ncode\n```\n\n> quote\n\n1. one\n\nText at last.\n") == "Text at last."
+    assert first("# Title\n\n- only a list\n") == ""
+
+
+def test_long_text_is_cut_at_a_word():
+    assert views.shorten("one two three four", 12) == "one two…"
+    assert views.shorten("short", 12) == "short"
+    assert views.count(1, "open task") == "<b>1</b> open task" and views.count(0, "decision") == "<b>0</b> decisions"
+
+
+def test_overview_shows_a_brief_of_every_project(docs):
+    html = views.home_view(docs).split("<main>")[1]
+    game, engine = html.split('<section class="card">')[1:]
+    assert '<h2><a class="project" href="/game/">game</a></h2>' in game
+    assert '<p class="about">The rules are in combat and decided in D-1. Open work: T-2 and engine/T-1.' in game
+    assert '<li><a href="/game/tasks/"><b>2</b> open tasks</a></li>' in game
+    assert '<li><a href="/game/questions/"><b>1</b> question to decide</a></li>' in game
+    assert '<li><a href="/game/decisions/"><b>1</b> decision</a></li>' in game
+    assert '<li><a href="/game/architecture/"><b>2</b> architecture pages</a></li>' in game
+    assert '<span>Latest work</span> <a href="/game/worklog/2026-01-02.md">2026-01-02</a> Finished T-1 and wrote D-1.' in game
+    assert '<p class="about">The first task is T-1.</p>' in engine  # no architecture, so from the page about the docs
+    assert "<b>1</b> open task</a>" in engine and "Latest work" not in engine and "decision" not in engine
+
+
+def test_overview_lists_the_folders_of_a_project_without_the_known_ones(tmp_path):
+    (tmp_path / "notes" / "ideas").mkdir(parents=True)
+    (tmp_path / "notes" / "ideas" / "one.md").write_text("# One\n", encoding="utf-8")
+    html = views.home_view(Docs({"notes": tmp_path / "notes"}))
+    assert '<a class="folder" href="/notes/ideas/">ideas</a>' in html
+
+
+def test_pages_have_the_theme_switch_and_the_buttons_to_the_top(docs):
+    html = page_html(docs, "game", "tasks/T-1.md")
+    head = html.split("</head>")[0]
+    assert head.index('<script src="/_static/theme.js"></script>') < head.index('<link rel="stylesheet"')
+    assert '<button type="button" id="theme" class="icon-button" hidden ' in html
+    assert '<button type="button" id="nav-top" class="icon-button" hidden ' in html.split("<main>")[0]
+    assert html.split("<main>")[1].count('<p class="to-top" hidden><button type="button">') == 1
+    assert "<script>" not in html and " style=" not in html and "onclick" not in html
+
+
+def test_dark_colours_are_the_same_for_the_system_and_for_the_switch():
+    css = (Path(views.__file__).parent / "static" / "style.css").read_text(encoding="utf-8")
+    system = re.search(r':root:not\(\[data-theme="light"\]\) \{(.*?)\}', css, re.S)[1]
+    switch = re.search(r':root\[data-theme="dark"\] \{(.*?)\}', css, re.S)[1]
+    colours = [line.strip() for line in switch.splitlines() if line.strip().startswith("--")]
+    assert colours and colours == [line.strip() for line in system.splitlines() if line.strip()]
+    light = re.search(r":root \{(.*?)\}", css, re.S)[1]
+    names = [line.split(":")[0].strip() for line in light.splitlines() if line.strip().startswith("--")]
+    assert names == [colour.split(":")[0] for colour in colours]
 
 
 def test_status_label_shows_spaces_for_underscores():

@@ -22,6 +22,13 @@ TASK_ORDER = ["in progress", "in review", "blocked", "need to decide", "todo", "
 FINISHED = ["done"]
 # A question with this status waits for a decision. need_to_decide counts too.
 UNDECIDED = "need to decide"
+# The overview of all projects cuts the brief of a project and its latest work to this many letters.
+BRIEF_LENGTH = 280
+THEME_ICON = (
+    '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">'
+    '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/>'
+    '<path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg>'
+)
 
 
 def slug(text):
@@ -216,12 +223,18 @@ def layout(docs, title, top, content, current=None, query=""):
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{escape(title)}</title>"
+        '<script src="/_static/theme.js"></script>'
         '<link rel="stylesheet" href="/_static/style.css"></head><body>'
-        '<nav class="sidebar"><a class="brand" href="/">Docs</a>'
+        '<nav class="sidebar"><div class="sidebar-top"><a class="brand" href="/">Docs</a>'
+        '<button type="button" id="theme" class="icon-button" hidden '
+        f'title="Switch between the light and the dark theme">{THEME_ICON}</button></div>'
         '<form action="/search" role="search">'
         f'<input type="search" name="q" placeholder="Search" aria-label="Search" value="{escape(query)}">'
-        f'</form><p class="label">Projects</p><div id="tree">{repos}</div></nav>'
-        f'<main>{top}<div class="page">{content}</div></main>'
+        f'</form><p class="label">Projects</p><div id="tree">{repos}</div>'
+        '<button type="button" id="nav-top" class="icon-button" hidden '
+        'title="To the top of the navigation">↑</button></nav>'
+        f'<main>{top}<div class="page">{content}'
+        '<p class="to-top" hidden><button type="button">↑ To top</button></p></div></main>'
         '<script src="/_static/app.js"></script></body></html>\n'
     )
 
@@ -439,13 +452,74 @@ def folder_view(docs, repo, folder, status=None):
     return layout(docs, title, crumbs(repo, folder), "".join(out), current=(repo, folder + "/"))
 
 
+def first_paragraph(page):
+    """Return the first paragraph of page as plain text, or "" if it has none."""
+    lines, in_code = [], False
+    for line in page.body.splitlines():
+        line = line.strip()
+        if line.startswith(("```", "~~~")):
+            in_code = not in_code
+        text = line and not in_code and not re.match(r"#|\||>|```|~~~|([-*+]|\d+\.) ", line)
+        if text:
+            lines.append(line)
+        elif lines:
+            break
+    return plain(" ".join(lines))
+
+
+def shorten(text, length=BRIEF_LENGTH):
+    """Cut text at the end of a word, so that it has at most length letters."""
+    return text if len(text) <= length else text[:length].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def count(number, word):
+    """Return "1 task" or "3 tasks"."""
+    return f"<b>{number}</b> {word if number == 1 else word + 's'}"
+
+
+def project_brief(docs, repo):
+    """Return the block that tells in short what a project is and where it stands."""
+    out = [f'<h2><a class="project" href="{escape(url(repo))}">{escape(repo)}</a></h2>']
+    # What the project is: the start of its architecture overview, or else of its readme.
+    about = ""
+    for page in (docs.intro(repo, "architecture"), docs.intro(repo)):
+        about = about or (first_paragraph(page) if page else "")
+    if about:
+        out.append(f'<p class="about">{escape(shorten(about))}</p>')
+
+    def pages(folder):
+        return docs.children(repo, folder)[1]
+
+    def stat(folder, text):
+        return f'<li><a href="{escape(url(repo, folder))}/">{text}</a></li>'
+
+    stats = []
+    if pages("tasks"):
+        stats.append(stat("tasks", count(sum(page.status not in FINISHED for page in pages("tasks")), "open task")))
+    if pages("questions"):
+        undecided = sum((page.status or "").replace("_", " ") == UNDECIDED for page in pages("questions"))
+        stats.append(stat("questions", count(undecided, "question") + " to decide"))
+    if pages("decisions"):
+        stats.append(stat("decisions", count(len(pages("decisions")), "decision")))
+    if pages("architecture"):
+        stats.append(stat("architecture", count(len(pages("architecture")), "architecture page")))
+    if stats:
+        out.append(f'<ul class="stats">{"".join(stats)}</ul>')
+    if pages("worklog"):
+        latest = pages("worklog")[0]
+        entries = first_entries(latest.body)
+        entry = escape(shorten(plain(entries[0].splitlines()[0]))) if entries else ""
+        out.append(f'<p class="latest"><span>Latest work</span> {page_link(latest)} {entry}</p>')
+    if len(out) == 1:
+        out.append(folder_list(docs, repo, "") or '<p class="empty">No Markdown files here.</p>')
+    return f'<section class="card">{"".join(out)}</section>'
+
+
 def home_view(docs):
-    """Return the first page: every opened repository with its folders."""
-    out = ["<h1>Projects</h1>"]
-    for repo in docs.repos:
-        out.append(f'<h2><a class="project" href="{escape(url(repo))}">{escape(repo)}</a></h2>')
-        out.append(folder_list(docs, repo, "") or '<p class="empty">No folders.</p>')
-    return layout(docs, "Docs", bar("<span>All projects</span>"), "".join(out))
+    """Return the first page: a brief of every opened project. One project has no such page."""
+    briefs = "".join(project_brief(docs, repo) for repo in docs.repos)
+    content = f'<h1>Projects</h1><div class="briefs">{briefs}</div>'
+    return layout(docs, "Docs", bar("<span>All projects</span>"), content)
 
 
 def plain(line):

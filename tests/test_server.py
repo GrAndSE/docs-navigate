@@ -13,9 +13,11 @@ def get(repos, target):
     return status, headers, body.decode("utf-8", "replace")
 
 
-def test_home_lists_the_repositories(repos):
+def test_home_shows_every_project(repos):
     status, _, html = get(repos, "/")
-    assert status == 200 and '<h2><a class="project" href="/game/">game</a></h2>' in html
+    main = html.split("<main>")[1]
+    assert status == 200 and '<a class="project" href="/game/">game</a>' in main
+    assert '<a class="project" href="/engine/">engine</a>' in main
 
 
 def test_home_of_a_single_repository_goes_to_it(repos):
@@ -37,8 +39,9 @@ def test_other_files_of_the_docs_are_served_as_they_are(repos):
     assert headers["Content-Security-Policy"].endswith("script-src 'none'")
     status, headers, _ = get(repos, "/_static/style.css")
     assert (status, headers["Content-Type"]) == (200, "text/css; charset=utf-8")
-    status, headers, _ = get(repos, "/_static/app.js")
-    assert (status, headers["Content-Type"]) == (200, "text/javascript; charset=utf-8")
+    for script in ("app.js", "theme.js"):
+        status, headers, _ = get(repos, f"/_static/{script}")
+        assert (status, headers["Content-Type"]) == (200, "text/javascript; charset=utf-8")
 
 
 def test_pages_load_the_script_that_keeps_the_sidebar(repos):

@@ -15,8 +15,10 @@
   --purple: #7a52a8;
   --grey: #7b8088;
 }
+/* The dark colours are written twice: for a system that asks for dark, and for the
+   switch in the sidebar. Keep the two lists the same. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #17191c;
     --panel: #1f2226;
     --text: #e3e5e8;
@@ -33,8 +35,27 @@
     --grey: #9aa0a8;
   }
 }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #17191c;
+  --panel: #1f2226;
+  --text: #e3e5e8;
+  --muted: #9aa0a8;
+  --line: #34383e;
+  --link: #7fb2ff;
+  --accent: #e08a5b;
+  --mark: #6b5a12;
+  --green: #5fc487;
+  --blue: #7fb2ff;
+  --amber: #e3a84a;
+  --red: #f0827a;
+  --purple: #b99ae0;
+  --grey: #9aa0a8;
+}
+:root[data-theme="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
 body { margin: 0; display: flex; min-height: 100vh; background: var(--bg); color: var(--text); }
 a { color: var(--link); text-decoration: none; }
@@ -58,7 +79,19 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
   padding: 0.9rem 0.9rem 2rem; background: var(--panel); border-right: 1px solid var(--line);
   font-size: 0.9rem; line-height: 1.4;
 }
-.brand { display: block; margin: 0.1rem 0.3rem 0.8rem; font-weight: 700; font-size: 1.05rem; color: var(--text); }
+.sidebar-top { display: flex; align-items: center; justify-content: space-between; margin: 0 0 0.7rem 0.3rem; }
+.brand { font-weight: 700; font-size: 1.05rem; color: var(--text); }
+.icon-button {
+  display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--muted);
+  font: inherit; cursor: pointer;
+}
+.icon-button:hover { border-color: var(--muted); color: var(--text); }
+/* Floats at the bottom of the sidebar while the sidebar is scrolled down. */
+#nav-top {
+  display: flex; position: sticky; bottom: 1rem; margin: 1rem 0 0 auto; border-radius: 50%;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+}
 .sidebar input {
   width: 100%; padding: 0.4rem 0.7rem; font: inherit; color: var(--text);
   background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
@@ -141,7 +174,28 @@ thead th {
   border-top: 1px solid var(--line); font-size: 0.9rem;
 }
 
-/* The blocks on the page of a project */
+.to-top { margin: 3rem 0 0; text-align: center; }
+.to-top button {
+  padding: 0.35rem 1.1rem; border: 1px solid var(--line); border-radius: 2em; background: none;
+  color: var(--muted); font: inherit; font-size: 0.88rem; cursor: pointer;
+}
+.to-top button:hover { border-color: var(--muted); color: var(--text); }
+
+/* The blocks on the page of a project, and the briefs on the page of all projects */
+.briefs { display: grid; gap: 1rem; }
+.briefs .card h2 { font-size: 1.15rem; }
+.about { margin: 0 0 0.9rem; }
+.stats { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; margin: 0 0 0.9rem; padding: 0; list-style: none; }
+.card .stats { padding: 0; font-size: 0.92rem; }
+.stats li { margin: 0; }
+.stats a { color: var(--muted); }
+.stats b { margin-right: 0.15em; font-size: 1.15rem; color: var(--text); }
+.latest { margin: 0; padding-top: 0.8rem; border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--muted); }
+.latest span:first-child {
+  margin-right: 0.5em; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.latest a { margin-right: 0.4em; }
+
 .cards {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1rem;
   align-items: start; margin: 0 0 2.5rem;
