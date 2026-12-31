@@ -58,15 +58,15 @@ def test_bar_above_the_page_leads_from_the_project_to_the_page(docs):
     assert html.startswith(
         '<header class="topbar"><nav class="crumbs"><a class="project" href="/game/">game</a>'
         '<span class="sep">/</span><a href="/game/tasks/">tasks</a><span class="sep">/</span><span>T-2.md</span>'
-        '</nav></header><div class="page"><article><p class="eyebrow">T-2</p><h1 id="second-task">Second task</h1>'
+        '</nav></header><div class="page"><article><h1 id="second-task">Second task</h1>'
     )
     folder = views.folder_view(docs, "game", "tasks").split("<main>")[1]
-    assert '<span class="sep">/</span><span>tasks</span></nav>' in folder
-    assert '<p class="eyebrow">Folder</p><h1>tasks</h1>' in folder
+    assert '<span class="sep">/</span><span>tasks</span></nav></header><div class="page"><h1>tasks</h1>' in folder
     project = views.folder_view(docs, "game", "").split("<main>")[1]
-    assert '<nav class="crumbs"><a class="project" href="/game/">game</a></nav>' in project
-    assert '<p class="eyebrow">Project</p><h1>game</h1>' in project
-    assert '<p class="eyebrow">' not in page_html(docs, "game", "architecture/overview.md")
+    assert project.startswith(
+        '<header class="topbar"><nav class="crumbs"><a class="project" href="/game/">game</a></nav></header>'
+        '<div class="page"><h1>game</h1>'
+    )
     assert "<span>All projects</span>" in views.home_view(docs)
 
 

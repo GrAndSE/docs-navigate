@@ -234,12 +234,11 @@ def page_view(docs, page):
     )
     fields = f'<dl class="fields">{rows}</dl>' if rows else ""
     body = render_markdown(docs, page)
-    number = f'<p class="eyebrow">{escape(page.stem)}</p>' if REFERENCE.fullmatch(page.stem) else ""
-    if body.startswith("<h1"):  # the number goes above the title, and the fields under it
+    if body.startswith("<h1"):  # the fields go under the title
         title, end, rest = body.partition("</h1>")
-        body = number + title + end + fields + rest
+        body = title + end + fields + rest
     else:
-        body = number + fields + body
+        body = fields + body
     out = [f"<article>{body}</article>"]
 
     backlinks = docs.backlinks(page)
@@ -402,8 +401,7 @@ def folder_view(docs, repo, folder, status=None):
 
     The page of a project, which lists the docs folder itself, starts with its blocks.
     """
-    kind = "Folder" if folder else "Project"
-    out = [f'<p class="eyebrow">{kind}</p><h1>{escape(folder.split("/")[-1] or repo)}</h1>']
+    out = [f'<h1>{escape(folder.split("/")[-1] or repo)}</h1>']
     cards = "" if folder or status else project_cards(docs, repo)
     if cards:
         others = folder_list(docs, repo, folder, skip=CARDS)
