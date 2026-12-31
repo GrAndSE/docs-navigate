@@ -7,12 +7,21 @@ from urllib.parse import quote, urlencode, urlsplit
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-from docs_navigate.docs import REFERENCE, is_relative, link_path, url
+from docs_navigate.docs import REFERENCE, Page, is_relative, link_path, natural, url
 
 # Raw HTML in a Markdown file is shown as text, so a file can't run scripts.
 MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
 # A folder in the sidebar is open if it has the current page or at most this many entries.
 OPEN_FOLDER_SIZE = 15
+# The page of a project shows this many days of the worklog, and this many entries of each.
+WORKLOG_DAYS, WORKLOG_ENTRIES = 3, 4
+# It lists this many open tasks and open questions, and this many of the latest decisions.
+LISTED_ITEMS, LISTED_DECISIONS = 8, 5
+# Open tasks are listed in this order of status. Tasks with a FINISHED status are left out.
+TASK_ORDER = ["in progress", "in review", "blocked", "need to decide", "todo", "on hold"]
+FINISHED = ["done"]
+# A question with this status waits for a decision. need_to_decide counts too.
+UNDECIDED = "need to decide"
 
 
 def slug(text):
@@ -87,16 +96,31 @@ def link_children(docs, page, children):
     return out
 
 
+def set_anchors(tokens):
+    """Give every heading in tokens an anchor, and return them as (level, text, anchor)."""
+    found, used = [], {}
+    for index, token in enumerate(tokens):
+        if token.type == "heading_open":
+            text = tokens[index + 1].content
+            anchor = slug(text) or "section"
+            used[anchor] = used.get(anchor, -1) + 1
+            anchor = f"{anchor}-{used[anchor]}" if used[anchor] else anchor
+            token.attrSet("id", anchor)
+            found.append((int(token.tag[1]), text, anchor))
+    return found
+
+
+def headings(page):
+    """Return the headings of page as (level, text, anchor), with the anchors they have when shown."""
+    return set_anchors(MARKDOWN.parse(page.body))
+
+
 def render_markdown(docs, page):
     """Return the text of page as HTML."""
     tokens = MARKDOWN.parse(page.body)
-    used = {}
-    for index, token in enumerate(tokens):
-        if token.type == "heading_open":
-            anchor = slug(tokens[index + 1].content) or "section"
-            used[anchor] = used.get(anchor, -1) + 1
-            token.attrSet("id", f"{anchor}-{used[anchor]}" if used[anchor] else anchor)
-        elif token.type == "inline":
+    set_anchors(tokens)
+    for token in tokens:
+        if token.type == "inline":
             token.children = link_children(docs, page, token.children or [])
     return MARKDOWN.renderer.render(tokens, MARKDOWN.options, {})
 
@@ -231,10 +255,12 @@ def page_view(docs, page):
     return layout(docs, f"{title} · {page.repo}", "".join(out), current=page.key)
 
 
-def folder_list(docs, repo, folder):
-    """Return the list of the folders inside folder, with what is in each."""
+def folder_list(docs, repo, folder, skip=()):
+    """Return the list of the folders inside folder, with what is in each. Those in skip are left out."""
     items = []
     for name in docs.children(repo, folder)[0]:
+        if name in skip:
+            continue
         path = f"{folder}/{name}" if folder else name
         pages = docs.below(repo, path)
         address = url(repo, path) + "/"
@@ -245,9 +271,135 @@ def folder_list(docs, repo, folder):
     return f'<ul class="folders">{"".join(items)}</ul>' if items else ""
 
 
+def card(title, address, count, body, more=""):
+    """Return one block of the page of a project.
+
+    more is the text of a link to the whole folder, for a block that doesn't list everything.
+    """
+    if more:
+        more = f'<p class="more"><a href="{escape(address)}">{escape(more)} →</a></p>'
+    return (
+        f'<section class="card"><h2><a href="{escape(address)}">{escape(title)}</a> '
+        f'<span class="count">{count}</span></h2>{body}{more}</section>'
+    )
+
+
+def item_list(rows, empty):
+    """Return a list of (text on the left, text on the right) rows, or empty if there are none."""
+    if not rows:
+        return f'<p class="empty">{escape(empty)}</p>'
+    items = "".join(f"<li><span>{left}</span>{right}</li>" for left, right in rows)
+    return f'<ul class="items">{items}</ul>'
+
+
+def page_link(page):
+    return f'<a href="{escape(page.url)}">{page_label(page)}</a>'
+
+
+def architecture_card(docs, repo, pages):
+    """Return the block with the structure of the architecture: every page with its sections."""
+    items = []
+    for page in pages:
+        sections = " · ".join(
+            f'<a href="{escape(page.url)}#{escape(anchor)}">{escape(plain(text))}</a>'
+            for level, text, anchor in headings(page) if level == 2
+        )
+        items.append(f'<li>{page_link(page)}<span class="outline">{sections}</span></li>')
+    body = f'<ul class="structure">{"".join(items)}</ul>'
+    return card("Architecture", url(repo, "architecture") + "/", len(pages), body)
+
+
+def first_entries(body):
+    """Return the entries of a worklog page: its list items, or else its paragraphs."""
+    items, paragraphs, current = [], [], None
+    for line in body.splitlines():
+        if re.match(r"[-*+] ", line):
+            current = [line]
+            items.append(current)
+        elif current is not None and line.startswith((" ", "\t")):
+            current.append(line)
+        elif line.strip():
+            current = None
+            if not line.startswith("#"):
+                paragraphs.append(f"- {line.strip()}")
+    return ["\n".join(item) for item in items] or paragraphs
+
+
+def worklog_card(docs, repo, pages):
+    """Return the block with the latest days of the worklog and their first entries."""
+    out = []
+    for page in pages[:WORKLOG_DAYS]:
+        entries = first_entries(page.body)
+        shown = Page(repo, page.path, "\n".join(entries[:WORKLOG_ENTRIES]))
+        more = len(entries) - WORKLOG_ENTRIES
+        more = f'<p class="more"><a href="{escape(page.url)}">{more} more →</a></p>' if more > 0 else ""
+        out.append(f"<h3>{page_link(page)}</h3>{render_markdown(docs, shown)}{more}")
+    more = f"All {len(pages)} days" if len(pages) > WORKLOG_DAYS else ""
+    return card("Worklog", url(repo, "worklog") + "/", len(pages), "".join(out), more)
+
+
+def tasks_card(docs, repo, pages):
+    """Return the block with the tasks that are not finished, those in work first."""
+    def order(page):
+        return TASK_ORDER.index(page.status) if page.status in TASK_ORDER else len(TASK_ORDER)
+
+    address = url(repo, "tasks") + "/"
+    open_tasks = sorted((page for page in pages if page.status not in FINISHED), key=order)
+    rows = [(page_link(page), status_badge(page.status) if page.status else "") for page in open_tasks[:LISTED_ITEMS]]
+    body = status_chips(address, pages) + item_list(rows, "No open tasks.")
+    more = f"All {len(pages)} tasks" if len(pages) > len(rows) else ""
+    return card("Tasks", address, len(pages), body, more)
+
+
+def questions_card(docs, repo, pages):
+    """Return the block with the questions that wait for a decision."""
+    address = url(repo, "questions") + "/"
+    undecided = [page for page in pages if (page.status or "").replace("_", " ") == UNDECIDED]
+    rows = [(page_link(page), "") for page in undecided[:LISTED_ITEMS]]
+    body = item_list(rows, "Nothing waits for a decision.")
+    more = f"All {len(pages)} questions" if len(pages) > len(rows) else ""
+    return card("Questions to decide", address, len(undecided), body, more)
+
+
+def decisions_card(docs, repo, pages):
+    """Return the block with the latest decisions, by their date and then their number."""
+    latest = sorted(pages, key=lambda page: (page.fields.get("date", ""), natural(page.stem)), reverse=True)
+    rows = [
+        (page_link(page), f'<span class="where">{escape(page.fields.get("date", ""))}</span>')
+        for page in latest[:LISTED_DECISIONS]
+    ]
+    more = f"All {len(pages)} decisions" if len(pages) > len(rows) else ""
+    return card("Latest decisions", url(repo, "decisions") + "/", len(pages), item_list(rows, ""), more)
+
+
+CARDS = {
+    "architecture": architecture_card, "worklog": worklog_card, "tasks": tasks_card,
+    "questions": questions_card, "decisions": decisions_card,
+}
+
+
+def project_cards(docs, repo):
+    """Return the blocks of the page of a project, one for each of the known folders it has."""
+    cards = []
+    for name, make in CARDS.items():
+        pages = docs.children(repo, name)[1]
+        if pages:
+            cards.append(make(docs, repo, pages))
+    return f'<div class="cards">{"".join(cards)}</div>' if cards else ""
+
+
 def folder_view(docs, repo, folder, status=None):
-    """Return the page that lists one folder, or only its pages with the given status."""
-    out = [crumbs(repo, folder), f"<h1>{escape(folder.split('/')[-1] or repo)}</h1>", folder_list(docs, repo, folder)]
+    """Return the page that lists one folder, or only its pages with the given status.
+
+    The page of a project, which lists the docs folder itself, starts with its blocks.
+    """
+    out = [crumbs(repo, folder), f"<h1>{escape(folder.split('/')[-1] or repo)}</h1>"]
+    cards = "" if folder or status else project_cards(docs, repo)
+    if cards:
+        others = folder_list(docs, repo, folder, skip=CARDS)
+        out += [cards, f"<h2>Other folders</h2>{others}" if others else ""]
+    else:
+        out.append(folder_list(docs, repo, folder))
     pages = docs.children(repo, folder)[1]
     address = url(repo, folder) + ("/" if folder else "")
     out.append(status_chips(address, pages, chosen=status, with_all=True))

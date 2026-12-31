@@ -95,6 +95,65 @@ def test_folder_page_filtered_by_status_shows_no_introduction(docs, repos):
     assert "About the tasks</h1>" not in views.folder_view(fresh, "game", "tasks", "todo")
 
 
+def test_headings_have_the_anchors_of_the_shown_page(docs):
+    page = docs.pages["game", "architecture/combat.md"]
+    assert views.headings(page) == [(1, "Combat", "combat"), (2, "Calls", "calls"), (2, "Calls", "calls-1")]
+
+
+def test_worklog_entries_are_list_items_or_else_paragraphs():
+    assert views.first_entries("# Day\n\n- one\n  more of one\n- two\n\ntext\n* three\n") == [
+        "- one\n  more of one", "- two", "* three",
+    ]
+    assert views.first_entries("# Day\n\nFirst.\n\nSecond.\n") == ["- First.", "- Second."]
+
+
+def test_project_page_shows_the_structure_of_the_architecture(docs):
+    html = views.folder_view(docs, "game", "")
+    assert '<h2><a href="/game/architecture/">Architecture</a> <span class="count">2</span></h2>' in html
+    assert '<a href="/game/architecture/combat.md">Combat</a><span class="outline">' in html
+    assert '<a href="/game/architecture/combat.md#calls">Calls</a> · <a href="/game/architecture/combat.md#calls-1">' in html
+
+
+def test_project_page_shows_the_latest_days_of_the_worklog(docs, repos):
+    worklog = views.folder_view(docs, "game", "").split("Worklog</a>")[1].split("</section>")[0]
+    assert worklog.index('href="/game/worklog/2026-01-02.md"') < worklog.index('href="/game/worklog/2026-01-01.md"')
+    assert '<li>Finished <a class="reference" href="/game/tasks/T-1.md"' in worklog
+    assert "more →" not in worklog and "All 2 days" not in worklog
+
+    lines = "".join(f"- Entry {number}.\n" for number in range(1, 8))
+    for day in ("03", "04", "05"):
+        (repos["game"] / "worklog" / f"2026-01-{day}.md").write_text(f"# 2026-01-{day}\n\n{lines}", encoding="utf-8")
+    worklog = views.folder_view(type(docs)(repos), "game", "").split("Worklog</a>")[1].split("</section>")[0]
+    assert "Entry 4." in worklog and "Entry 5." not in worklog
+    assert '<a href="/game/worklog/2026-01-05.md">3 more →</a>' in worklog
+    assert "2026-01-03" in worklog and "2026-01-02" not in worklog
+    assert '<a href="/game/worklog/">All 5 days →</a>' in worklog
+
+
+def test_project_page_lists_open_tasks_questions_and_decisions(docs):
+    html = views.folder_view(docs, "game", "")
+    tasks = html.split("Tasks</a>")[1].split("</section>")[0]
+    assert "Second task" in tasks and "Tenth task" in tasks and "First task" not in tasks  # the first one is done
+    assert tasks.index("Second task") < tasks.index("Tenth task")  # blocked comes before todo
+    assert '<a href="/game/tasks/">All 3 tasks →</a>' in tasks
+    questions = html.split("Questions to decide</a>")[1].split("</section>")[0]
+    assert '<span class="count">1</span>' in questions and "Which sea?" in questions
+    decisions = html.split("Latest decisions</a>")[1].split("</section>")[0]
+    assert "Ships first" in decisions and '<span class="where">2026-01-02</span>' in decisions
+    assert "Other folders" not in html and '<ul class="folders">' not in html
+
+
+def test_project_page_lists_other_folders_and_has_blocks_only_for_what_exists(docs, repos):
+    html = views.folder_view(docs, "engine", "")
+    assert "Tasks</a>" in html and "Worklog</a>" not in html and "Architecture</a>" not in html
+    (repos["engine"] / "notes").mkdir()
+    (repos["engine"] / "notes" / "idea.md").write_text("# Idea\n", encoding="utf-8")
+    html = views.folder_view(type(docs)(repos), "engine", "")
+    assert '<h2>Other folders</h2><ul class="folders"><li><a class="folder" href="/engine/notes/">notes</a>' in html
+    assert 'class="folder" href="/engine/tasks/"' not in html
+    assert '<div class="cards">' not in views.folder_view(docs, "game", "tasks")
+
+
 def test_status_label_shows_spaces_for_underscores():
     assert views.status_badge("need_to_decide") == '<span class="status status-need-to-decide">need to decide</span>'
     assert views.status_badge("in review") == '<span class="status status-in-review">in review</span>'

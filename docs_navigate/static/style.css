@@ -93,6 +93,23 @@ thead th { background: var(--panel); }
 .results p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 .folders li { padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
 .folders .folder { font-weight: 600; font-size: 1.05rem; }
+.cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1rem;
+  align-items: start; margin: 1.2rem 0 2rem;
+}
+.card { min-width: 0; padding: 0.9rem 1.1rem 1rem; border: 1px solid var(--line); border-radius: 8px; }
+.card h2 { margin: 0 0 0.5rem; padding: 0; border: 0; font-size: 1.05rem; }
+.card h3 { margin: 0.9rem 0 0.2rem; font-size: 0.9rem; }
+.card ul { margin: 0.2rem 0; padding-left: 1.1rem; font-size: 0.92rem; }
+.card li { margin: 0.3rem 0; }
+.card .items, .card .structure { list-style: none; padding: 0; }
+.card .structure li { margin: 0.5rem 0; }
+.card .items li { display: flex; gap: 0.8rem; justify-content: space-between; align-items: baseline; }
+.card .items li > :last-child:not(:first-child) { flex: none; white-space: nowrap; }
+.card .empty, .more { margin: 0.6rem 0 0; font-size: 0.88rem; }
+.card .chips { margin: 0 0 0.5rem -0.45rem; }
+.outline { display: block; font-size: 0.85em; color: var(--muted); }
+.outline a { color: var(--muted); }
 .intro { margin-top: 2rem; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .intro-name {
   margin: 0; padding: 0.45rem 1.2rem; background: var(--panel); border-bottom: 1px solid var(--line);
