@@ -43,8 +43,8 @@
     });
   }
 
-  // Mark the page at address in the sidebar and make sure it can be seen.
-  function showCurrent(address) {
+  // Mark the page at address in the sidebar. With reveal, scroll the sidebar if the page can't be seen.
+  function showCurrent(address, reveal) {
     tree.querySelectorAll("li.current").forEach(function (item) {
       item.classList.remove("current");
     });
@@ -56,7 +56,7 @@
       for (var parent = item.parentNode; parent && parent !== tree; parent = parent.parentNode) {
         if (parent.tagName === "DETAILS") parent.open = true;
       }
-      links[index].scrollIntoView({ block: "nearest" });
+      if (reveal) links[index].scrollIntoView({ block: "nearest" });
       return;
     }
   }
@@ -76,7 +76,7 @@
       sidebar.scrollTop = top;
     }
     var current = newTree.querySelector("li.current > a");
-    showCurrent(current && current.getAttribute("href"));
+    showCurrent(current && current.getAttribute("href"), true);
   }
 
   // Show the page at address. push adds it to the history of the browser, and
@@ -160,8 +160,11 @@
     { passive: true }
   );
 
+  // After a reload the sidebar goes back to where it was. When the app is first
+  // opened, it scrolls to the page that is shown.
   restoreFolders();
-  sidebar.scrollTop = read(sessionStorage, SCROLL, 0);
+  var top = read(sessionStorage, SCROLL, null);
+  if (top !== null) sidebar.scrollTop = top;
   var current = tree.querySelector("li.current > a");
-  if (current) showCurrent(current.getAttribute("href"));
+  if (current) showCurrent(current.getAttribute("href"), top === null);
 })();
